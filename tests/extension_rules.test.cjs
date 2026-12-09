@@ -26,3 +26,11 @@ test('Unicode casefold, invalid policies and invalid dates fail safely',()=>{
   assert.equal(evaluate(pesel,'44051401458').decision,'block');
   assert.equal(evaluate(pesel,'44051401459').decision,'allow');
 });
+test('masking replaces every recognized e-mail and valid PESEL and preserves surrounding text',()=>{
+  const mask=context.WalleeRules.maskPersonalData;
+  const source='  A: test+tag@example.com\nB: other@example.org, PESEL 44051401458; 44051401459.';
+  const expected='  A: [E-MAIL]\nB: [E-MAIL], PESEL [PESEL]; 44051401459.';
+  assert.equal(mask(source),expected);
+  assert.equal(mask(expected),expected);
+  assert.equal(mask(source),expected);
+});

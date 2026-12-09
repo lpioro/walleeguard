@@ -13,7 +13,7 @@ globalThis.chrome={
  storage:{local:{get:async()=>__settings},onChanged:{addListener:fn=>globalThis.__changed=fn}},
  runtime:{sendMessage:async message=>{
    if(message.type!=='preflight')return {ok:true};
-   __checks++;
+   __checks++; globalThis.__checkedPrompt=message.event.prompt;
    if(__fail)throw Error('Brak polityki');
    if(__defer)await new Promise(resolve=>globalThis.__release=resolve);
    return {ok:true,result:WalleeRules.evaluate(__policy,message.event.prompt)};
@@ -21,7 +21,7 @@ globalThis.chrome={
 };
 """
 with sync_playwright() as p:
-    browser = p.chromium.launch(executable_path=os.environ.get('BROWSER_BIN','/usr/bin/chromium'),args=['--no-sandbox'])
+    browser = p.chromium.launch(executable_path=os.environ.get('BROWSER_BIN'),args=['--no-sandbox'])
     try:
         for provider,host,editor in [
             ('chatgpt','chatgpt.com','<textarea id="prompt-textarea"></textarea>'),
@@ -32,6 +32,10 @@ with sync_playwright() as p:
             context.add_init_script((ROOT/'extension/rules.js').read_text()+'\n'+CHROME+'\nglobalThis.__policy='+json.dumps(POLICY)+';\n'+content)
             html='''<!doctype html><html><head><title>Composer fixture</title></head><body><h1>AI composer test</h1><form>'''+editor+'''<button type="submit" data-testid="send-button" aria-label="Send message">Send</button></form><script>
             window.siteSends=0;
+            document.querySelector('button').addEventListener('click',()=>{
+              const el=document.querySelector('textarea,[contenteditable="true"]');
+              window.sitePrompt=el.value??el.innerText;
+            });
             window.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();siteSends++;}});
             document.querySelector('button').addEventListener('click',e=>{e.preventDefault();siteSends++;});
             document.querySelector('form').addEventListener('submit',e=>{e.preventDefault();siteSends++;});
@@ -84,7 +88,19 @@ with sync_playwright() as p:
             page.evaluate("() => __changed({blockingEnabled:{newValue:false}},'local')")
             target.press('Enter')
             page.wait_for_function('() => siteSends===3')
+            page.evaluate("() => __changed({maskingEnabled:{newValue:true}},'local')")
+            target.fill('Kontakt test@example.com i 44051401458')
+            target.press('Enter')
+            expect(page.locator('#walleeguard-guard-banner')).to_contain_text('Dane zamaskowane')
+            assert page.evaluate('siteSends')==4
+            assert page.evaluate('sitePrompt')=='Kontakt [E-MAIL] i [PESEL]'
+            page.evaluate("() => __changed({blockingEnabled:{newValue:true}},'local')")
+            target.fill('Kontakt test@example.com')
+            target.press('Enter')
+            expect(page.locator('#walleeguard-guard-banner')).to_contain_text('Dane zamaskowane')
+            assert page.evaluate('siteSends')==5
+            assert page.evaluate('__checkedPrompt')=='Kontakt [E-MAIL]'
             context.close()
-            print(provider+': critical Enter/click/Ctrl+Enter/submit blocked; safe replay once; offline and changed draft stopped; opt-out works')
+            print(provider+': critical Enter/click/Ctrl+Enter/submit blocked; safe replay once; offline and changed draft stopped; opt-out and masking work')
     finally:
         browser.close()

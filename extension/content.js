@@ -1,13 +1,28 @@
 (() => {
   const provider={'chatgpt.com':'chatgpt','claude.ai':'claude','gemini.google.com':'gemini'}[location.hostname];
-  let blocking=true,logging=false,pending=false,replaying=false,last='',lastAt=0;
+  let blocking=true,masking=false,logging=false,pending=false,replaying=false,last='',lastAt=0;
   const editors={
     chatgpt:'#prompt-textarea',
     claude:'[contenteditable="true"][role="textbox"], .ProseMirror[contenteditable="true"]',
     gemini:'rich-textarea [contenteditable="true"]'
   };
   function editor() {return [...document.querySelectorAll(editors[provider])].find(el=>el.getClientRects().length);}
-  function text(el) {return (el?.value??el?.innerText??'').trim();}
+  function draft(el) {return el?.value??el?.innerText??'';}
+  function text(el) {return draft(el).trim();}
+  function replaceDraft(el, replacement) {
+    el.focus();
+    if(el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) {
+      el.select();
+    } else {
+      const selection=window.getSelection(), range=document.createRange();
+      range.selectNodeContents(el);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    // Use the browser's editing operation so framework-managed editors receive input events.
+    if(!document.execCommand('insertText',false,replacement)||draft(el)!==replacement)
+      throw Error('Nie udało się potwierdzić zamaskowanej treści w edytorze.');
+  }
   function sendButton(target) {
     const button=target?.closest?.('button,[role="button"],input[type="submit"]');
     if(!button)return null;
@@ -36,24 +51,37 @@
   }
   async function checkAndSend(el,button) {
     if(pending)return;
-    const prompt=text(el);
-    if(!el||!prompt) {banner('Nie można sprawdzić promptu','Nie rozpoznano edytora lub treści. Wysyłka pozostaje zatrzymana.');return;}
+    const original=draft(el);
+    if(!el||!original.trim()) {banner('Nie można sprawdzić promptu','Nie rozpoznano edytora lub treści. Wysyłka pozostaje zatrzymana.');return;}
     pending=true;
-    banner('Sprawdzanie promptu…','Treść jest sprawdzana lokalnie według krytycznych reguł kolektora.');
+    banner('Sprawdzanie promptu…','Treść jest sprawdzana przed wysłaniem.');
     let timer;
     try {
-      const response=await Promise.race([
-        chrome.runtime.sendMessage({type:'preflight',event:{id:crypto.randomUUID(),provider,prompt}}),
-        new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Przekroczono czas sprawdzania. Wysyłka pozostaje zatrzymana.')),12000);})
-      ]);
-      if(!response?.ok)throw Error(response?.error||'Rozszerzenie jest niedostępne. Odśwież kartę.');
-      const verdict=response.result;
-      if(!verdict||!['allow','block','disabled'].includes(verdict.decision))throw Error('Nieprawidłowa decyzja ochrony.');
-      if(verdict.decision==='block') {
-        banner('Wysyłka zablokowana','Krytyczne reguły: '+verdict.matches.map(m=>m.name).join(', ')+'. Popraw prompt i spróbuj ponownie.');return;
+      await settingsReady;
+      const outgoing=masking ? WalleeRules.maskPersonalData(original) : original;
+      const masked=outgoing!==original;
+      const prompt=outgoing.trim();
+      let verdict={decision:'disabled'};
+      if(blocking) {
+        const response=await Promise.race([
+          chrome.runtime.sendMessage({type:'preflight',event:{id:crypto.randomUUID(),provider,prompt}}),
+          new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Przekroczono czas sprawdzania. Wysyłka pozostaje zatrzymana.')),12000);})
+        ]);
+        if(!response?.ok)throw Error(response?.error||'Rozszerzenie jest niedostępne. Odśwież kartę.');
+        verdict=response.result;
+        if(!verdict||!['allow','block','disabled'].includes(verdict.decision))throw Error('Nieprawidłowa decyzja ochrony.');
+        if(verdict.decision==='block') {
+          banner('Wysyłka zablokowana','Krytyczne reguły: '+verdict.matches.map(m=>m.name).join(', ')+'. Popraw prompt i spróbuj ponownie.');return;
+        }
       }
-      if(!el.isConnected||text(el)!==prompt)throw Error('Treść promptu zmieniła się podczas sprawdzania. Sprawdź go ponownie.');
-      const send=button?.isConnected?button:availableButton(),form=el.closest('form');
+      if(!el.isConnected||draft(el)!==original)throw Error('Treść promptu zmieniła się podczas sprawdzania. Sprawdź go ponownie.');
+      if(masked) {
+        replaceDraft(el,outgoing);
+        await new Promise(resolve=>setTimeout(resolve,0));
+        if(editor()!==el||draft(el)!==outgoing)
+          throw Error('Edytor zmienił zamaskowaną treść. Sprawdź prompt i spróbuj ponownie.');
+      }
+      const send=!masked&&button?.isConnected?button:availableButton(),form=el.closest('form');
       if(!send&&!form)throw Error('Nie znaleziono przycisku wysyłania. Wysyłka pozostaje zatrzymana.');
       if(send&&(send.disabled||send.getAttribute('aria-disabled')==='true'))throw Error('Przycisk wysyłania jest nieaktywny. Spróbuj ponownie.');
       dismiss();
@@ -62,6 +90,7 @@
       try {if(send)send.click();else form.requestSubmit();}
       finally {replaying=false;}
       if(verdict.decision==='disabled')capture(prompt);
+      if(masked)banner('Dane zamaskowane','W treści promptu zastąpiono wykryte adresy e-mail lub numery PESEL.');
     } catch(error) {banner('Wysyłka zatrzymana',error.message);}
     finally {clearTimeout(timer);pending=false;}
   }
@@ -74,7 +103,7 @@
   function intercept(event) {
     if(replaying||!intent(event))return;
     const el=editor();
-    if(!blocking){capture(text(el));return;}
+    if(!blocking&&!masking){capture(text(el));return;}
     stop(event);
     // Empty editor clicks are harmless; do not attempt to replay them.
     if(el&&!text(el)){banner('Brak tekstu do sprawdzenia','Dodaj treść promptu. Załączniki nie są analizowane.');return;}
@@ -83,18 +112,20 @@
   for(const name of ['keydown','click','submit'])window.addEventListener(name,intercept,true);
   // Stop earlier pointer handlers and alternate Enter handlers from sending before checking.
   for(const name of ['pointerdown','mousedown'])window.addEventListener(name,event=>{
-    if(blocking&&!replaying&&sendButton(event.target))stop(event);
+    if((blocking||masking)&&!replaying&&sendButton(event.target))stop(event);
   },true);
   for(const name of ['keypress','keyup'])window.addEventListener(name,event=>{
     const el=editor();
-    if(blocking&&!replaying&&event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&el&&(event.target===el||el.contains(event.target)))stop(event);
+    if((blocking||masking)&&!replaying&&event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&el&&(event.target===el||el.contains(event.target)))stop(event);
   },true);
-  chrome.storage.local.get(['blockingEnabled','enabled']).then(settings=>{
-    blocking=settings.blockingEnabled!==false;logging=!!settings.enabled;
-  }).catch(()=>{});
+  const settingsReady=chrome.storage.local.get(['blockingEnabled','maskingEnabled','enabled']).then(settings=>{
+    blocking=settings.blockingEnabled!==false;masking=settings.maskingEnabled===true;logging=!!settings.enabled;
+  });
+  settingsReady.catch(()=>{});
   chrome.storage.onChanged.addListener((changes,area)=>{
     if(area!=='local')return;
     if(changes.blockingEnabled){blocking=changes.blockingEnabled.newValue!==false;if(!blocking)dismiss();}
+    if(changes.maskingEnabled)masking=changes.maskingEnabled.newValue===true;
     if(changes.enabled)logging=!!changes.enabled.newValue;
   });
 })();
