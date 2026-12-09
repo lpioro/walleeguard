@@ -63,6 +63,8 @@ Po rozpakowaniu sprawdź sumę SHA-256 narzędziem dostępnym w systemie. Wersja
 - Tag vX.Y.Z: sprawdzenie wersji manifestu, publikacja obrazu wersjonowanego i latest dla stabilnego wydania, potem GitHub Release.
 - Workflow dispatch: ręczne uruchomienie zgodnie z wybraną referencją.
 
+Workflow wylicza ścieżkę GHCR z `github.repository`. Po zmianie nazwy repozytorium nowe buildy trafiają do `ghcr.io/lpioro/walleeguard`, a tagi opublikowane pod poprzednią ścieżką pozostają w dotychczasowym pakiecie.
+
 Obraz jest budowany dla linux/amd64. Publikowanie używa GITHUB_TOKEN z uprawnieniami packages:write i contents:write tylko w odpowiednich zadaniach. Ustawienia organizacji mogą zabronić publikacji; prywatny pakiet wymaga logowania odbiorcy.
 
 ## Następne wydanie

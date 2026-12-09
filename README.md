@@ -4,7 +4,7 @@
 
 WalleeGuard łączy wtyczkę Chrome dla ChatGPT, Claude i Gemini z własnym serwerem, bazą SQLite oraz dashboardem. Pozwala rozpoznać, z którego profilu przeglądarki pochodzi prompt, wykrywać wrażliwe dane i zatrzymywać rozpoznane próby wysłania według reguł administratora.
 
-Wersja kodu i wtyczki: **0.4.0**. Dostępność gotowych paczek sprawdzisz w [Releases](https://github.com/lpioro/codex/releases) i [Actions](https://github.com/lpioro/codex/actions). Sam tag nie potwierdza zakończenia publikacji.
+Wersja kodu i wtyczki: **0.4.0**. Dostępność gotowych paczek sprawdzisz w [Releases](https://github.com/lpioro/walleeguard/releases) i [Actions](https://github.com/lpioro/walleeguard/actions). Sam tag nie potwierdza zakończenia publikacji.
 
 ## Co potrafi
 
@@ -25,8 +25,8 @@ Jeden administrator zarządza wieloma profilami Chrome. Grupy porządkują urzą
 Wymagane: Docker Engine i Compose v2. Demo wymaga Compose **2.24.4+**.
 
 ```bash
-git clone https://github.com/lpioro/codex.git
-cd codex
+git clone https://github.com/lpioro/walleeguard.git
+cd walleeguard
 cp .env.example .env
 chmod 600 .env
 python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
@@ -51,10 +51,10 @@ Pusta produkcyjna baza nie zawiera gotowych reguł. Pusta, poprawnie pobrana pol
 
 ## Gotowy obraz i ZIP
 
-Po potwierdzeniu udanej publikacji wydania można użyć `ghcr.io/lpioro/codex:0.4.0`. Ustaw `PROMPT_IMAGE` w `.env`:
+Po udanym buildzie gałęzi `main` obraz `ghcr.io/lpioro/walleeguard:edge` śledzi jej aktualną wersję. Aby wdrożyć konkretną wersję, wybierz tag obrazu wskazany w jej wydaniu. Ustaw `PROMPT_IMAGE` w `.env`:
 
 ```dotenv
-PROMPT_IMAGE=ghcr.io/lpioro/codex:0.4.0
+PROMPT_IMAGE=ghcr.io/lpioro/walleeguard:edge
 ```
 
 ```bash
