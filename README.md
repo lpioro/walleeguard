@@ -45,7 +45,8 @@ Otwórz port **8787** na komputerze z serwerem i zaloguj się tokenem administra
 3. Otwórz ustawienia wtyczki. Wpisz adres kolektora i **token endpointu**, nie `PROMPT_TOKEN`.
 4. Wybierz niezależnie logowanie oraz blokowanie. Zapisz ustawienia i zaakceptuj dostęp do serwera.
 5. Odśwież istniejące karty ChatGPT, Claude i Gemini.
-6. W dashboardzie dodaj aktywną regułę critical, np. PESEL. Dopiero taka reguła uruchomi detekcję danego rodzaju w trybie blokowania.
+6. Opcjonalnie włącz **Maskuj e-mail i PESEL przed wysłaniem**. Wtyczka zastąpi wykryte wartości przez `[E-MAIL]` i `[PESEL]` w rozpoznanych próbach wysłania. Reguły i logi otrzymają tekst po maskowaniu.
+7. W dashboardzie dodaj aktywną regułę critical, np. PESEL. Dopiero taka reguła uruchomi detekcję danego rodzaju w trybie blokowania.
 
 Pusta produkcyjna baza nie zawiera gotowych reguł. Pusta, poprawnie pobrana polityka nie blokuje promptów. **Blokowanie jest domyślnie włączone we wtyczce**; brak konfiguracji lub aktualnej polityki zatrzymuje rozpoznane próby wysłania.
 

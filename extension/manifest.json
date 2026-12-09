@@ -32,6 +32,7 @@
         "https://gemini.google.com/*"
       ],
       "js": [
+        "rules.js",
         "content.js"
       ],
       "run_at": "document_start",
