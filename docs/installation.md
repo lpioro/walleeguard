@@ -33,12 +33,12 @@ Oczekiwana odpowiedź zdrowia: `{"status":"ok"}`. Sprawdź także logowanie do d
 
 API i dashboard są jednym serwisem na lokalnym porcie 8787. Kontener działa jako UID/GID 10001, z systemem plików tylko do odczytu, osobnym zapisywalnym wolumenem `prompts` i healthcheckiem. Budowanie uruchamia testy Pythona. Na architekturze amd64 można też użyć gotowego obrazu.
 
-## Gotowe wydanie bez budowania
+## Gotowy obraz bez budowania
 
-Pobierz `compose.yaml` i `.env.example` z potwierdzonego GitHub Release do jednego katalogu. Skopiuj przykład do `.env`, ustaw token administratora oraz:
+Pobierz `compose.yaml` i `.env.example` z potwierdzonego GitHub Release do jednego katalogu. Skopiuj przykład do `.env` i ustaw token administratora. Dla konkretnego wydania użyj wskazanego w nim tagu obrazu. Tag `edge` wskazuje ostatni udany build z `main`:
 
 ```dotenv
-PROMPT_IMAGE=ghcr.io/lpioro/codex:0.4.0
+PROMPT_IMAGE=ghcr.io/lpioro/walleeguard:edge
 ```
 
 ```bash
@@ -47,6 +47,8 @@ docker compose up -d --no-build
 ```
 
 Pakiet GHCR musi być publiczny albo wymaga zalogowania do rejestru z prawem odczytu. Sprawdź status Actions, jeśli tag obrazu nie istnieje. Tag Git nie gwarantuje udanej publikacji.
+
+Po zmianie nazwy katalogu istniejącej instalacji zachowaj dotychczasową nazwę projektu Compose, aby użyć tego samego wolumenu z bazą. Ustaw `COMPOSE_PROJECT_NAME` w `.env` zgodnie z nazwą widoczną w `docker compose ls` przed przeniesieniem katalogu. Dla instalacji uruchomionej bezpośrednio z katalogu `codex` będzie to zwykle `COMPOSE_PROJECT_NAME=codex`.
 
 ## Zmienne konfiguracji
 
