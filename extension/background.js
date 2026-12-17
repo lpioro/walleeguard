@@ -49,12 +49,13 @@ async function preflight(message) {
   if(config.blockingEnabled===false)return {decision:'disabled',matches:[]};
   if(!config.endpoint||!config.token)throw Error('Skonfiguruj token endpointu w ustawieniach WalleeGuard.');
   const policy=await policyFor(config.endpoint,config.token);
-  const verdict=WalleeRules.evaluate(policy,message.event.prompt);
+  const verdict=WalleeRules.evaluate(policy,message.event.prompt,message.secretBeforeMask===true);
   if(config.enabled) {
     enqueue(async()=>{
       const {queue=[]}=await chrome.storage.local.get('queue');
       if(queue.length>=100)throw Error('Kolejka pełna — decyzja ochrony nie została zapisana w logach.');
-      queue.push({...message.event,action:verdict.decision==='block'?'blocked':'allowed'});
+      const prompt=message.secretBeforeMask===true ? WalleeRules.redacted : WalleeRules.safePrompt(message.event.prompt);
+      queue.push({...message.event,prompt,action:verdict.decision==='block'?'blocked':'allowed'});
       await chrome.storage.local.set({queue});await flush();
     }).catch(e=>chrome.storage.local.set({lastError:e.message}));
   }
@@ -67,7 +68,7 @@ async function flush() {
     const info = await heartbeat(endpoint, token);
     const pending = [...queue];
     while (pending.length) {
-      await request(endpoint, token, '/api/events', {...pending[0], endpoint_id:info.id,
+      await request(endpoint, token, '/api/events', {...pending[0], prompt:WalleeRules.safePrompt(pending[0].prompt), endpoint_id:info.id,
         instance_id:await installation(), version:chrome.runtime.getManifest().version});
       pending.shift();
       await chrome.storage.local.set({queue:pending,lastError:'',lastSuccess:new Date().toISOString()});
@@ -115,7 +116,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       if (!enabled || typeof message.event.prompt !== 'string' || !message.event.prompt.trim() ||
           message.event.prompt.length > 100000 || typeof message.event.id !== 'string') return;
       if (queue.length >= 100) throw Error('Kolejka pełna (100). Nowy prompt nie został zapisany.');
-      queue.push({id:message.event.id,provider:message.event.provider,prompt:message.event.prompt});
+      queue.push({id:message.event.id,provider:message.event.provider,prompt:WalleeRules.safePrompt(message.event.prompt)});
       await chrome.storage.local.set({queue});
       await flush();
     };

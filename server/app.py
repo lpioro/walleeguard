@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from server.analytics import filtered_events, summarize
-from server.rules import matches as rule_matches, validate_rule
+from server.rules import matches as rule_matches, validate_rule, safe_prompt, REDACTED
 
 DB = os.environ.get('PROMPT_DB', 'data/prompts.sqlite3')
 TOKEN = os.environ.get('PROMPT_TOKEN', '')
@@ -80,11 +80,15 @@ def ingest(payload, endpoint_id=None):
         existing = db.execute('SELECT matches FROM events WHERE id=?', (storage_id,)).fetchone()
         if existing:
             return {'id': event_id, 'matches': json.loads(existing['matches'])}
-        matches = [dict(r) for r in db.execute('SELECT * FROM rules')
-                   if rule_matches(dict(r), prompt)]
+        rules = [dict(row) for row in db.execute('SELECT * FROM rules WHERE enabled=1')]
+        if prompt == REDACTED:
+            # The extension intentionally withheld the draft. Only its category remains.
+            matches = [rule for rule in rules if rule['type'] == 'secret']
+        else:
+            matches = [rule for rule in rules if rule_matches(rule, prompt)]
         db.execute('INSERT INTO events(id,received_at,provider,prompt,matches,endpoint_id,action) VALUES (?, ?, ?, ?, ?, ?, ?)',
                    (storage_id, datetime.now(timezone.utc).isoformat(), provider,
-                    prompt, json.dumps(matches), endpoint_id, action))
+                    safe_prompt(prompt), json.dumps(matches), endpoint_id, action))
         if endpoint_id:
             db.execute("UPDATE endpoints SET last_seen=? WHERE id=?", (datetime.now(timezone.utc).isoformat(), endpoint_id))
     return {'id': event_id, 'matches': matches}

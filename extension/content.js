@@ -64,7 +64,7 @@
       let verdict={decision:'disabled'};
       if(blocking) {
         const response=await Promise.race([
-          chrome.runtime.sendMessage({type:'preflight',event:{id:crypto.randomUUID(),provider,prompt}}),
+          chrome.runtime.sendMessage({type:'preflight',secretBeforeMask:masked && WalleeRules.hasSecret(original),event:{id:crypto.randomUUID(),provider,prompt}}),
           new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Przekroczono czas sprawdzania. Wysyłka pozostaje zatrzymana.')),12000);})
         ]);
         if(!response?.ok)throw Error(response?.error||'Rozszerzenie jest niedostępne. Odśwież kartę.');
@@ -89,7 +89,7 @@
       replaying=true;
       try {if(send)send.click();else form.requestSubmit();}
       finally {replaying=false;}
-      if(verdict.decision==='disabled')capture(prompt);
+      if(verdict.decision==='disabled')capture(masked && WalleeRules.hasSecret(original) ? WalleeRules.redacted : prompt);
       if(masked)banner('Dane zamaskowane','W treści promptu zastąpiono wykryte adresy e-mail lub numery PESEL.');
     } catch(error) {banner('Wysyłka zatrzymana',error.message);}
     finally {clearTimeout(timer);pending=false;}

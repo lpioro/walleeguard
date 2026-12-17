@@ -43,6 +43,10 @@ test('each installation keeps its identity, sends metadata and protects queued e
   assert.ok(calls.some(call=>call.url.endsWith('/api/events')&&call.data.action==='blocked'));
   assert.ok(calls.filter(call=>call.url.endsWith('/api/policy')).every(call=>!('prompt' in call.data)));
 
+  await send({type:'preflight',event:{id:'sensitive',provider:'chatgpt',prompt:'password=SECRET123'}},content);
+  await send({type:'clearQueue'});
+  assert.equal(calls.find(c=>c.data.id==='sensitive').data.prompt,context.WalleeRules.redacted);
+  assert.ok(!JSON.stringify(calls).includes('SECRET123'));
   assert.match(instance,/^[0-9a-f-]{36}$/);
   assert.equal(state.deviceId,'device-a');
   await send({type:'capture',event:{id:'event-one',provider:'chatgpt',prompt:'hello'}},content);
@@ -52,8 +56,9 @@ test('each installation keeps its identity, sends metadata and protects queued e
   assert.equal(event.version,'0.4.0');
   assert.equal(state.queue.length,0);
   offline=true;
-  await send({type:'capture',event:{id:'queued',provider:'chatgpt',prompt:'pending'}},content);
+  await send({type:'capture',event:{id:'queued',provider:'chatgpt',prompt:'password=localSample42'}},content);
   assert.equal(state.queue.length,1);
+  assert.equal(state.queue[0].prompt,context.WalleeRules.redacted);
   const changed=await send({type:'configure',config:{endpoint:'https://other.example.com',token:otherToken,enabled:true}});
   assert.equal(changed.ok,false);
   assert.equal(state.token,token);

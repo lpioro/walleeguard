@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import tempfile
 import unittest
@@ -7,6 +8,16 @@ from server.rules import matches, valid_pesel, validate_rule
 
 
 class Detectors(unittest.TestCase):
+    def test_secret_cases(self):
+        from server.rules import safe_prompt, REDACTED
+        cases = json.loads(Path(__file__).with_name('secret_cases.json').read_text(encoding='utf-8'))
+        rule = validate_rule(dict(name='Secrets', type='secret', severity='critical'))
+        for decision, samples in cases.items():
+            for sample in samples:
+                self.assertEqual(matches(rule, sample), decision == 'block', sample)
+                self.assertEqual(safe_prompt(sample), REDACTED if decision == 'block' else sample)
+        self.assertFalse(matches(dict(rule, enabled=0), 'pwd=demo'))
+
     def test_email(self):
         rule = {'type':'email'}
         for text in ['Kontakt: anna+tag@example.com.', 'a.b@sub.example.pl', '<a@example.com>']:
