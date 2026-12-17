@@ -91,7 +91,7 @@ async function refresh() {
     $('rules').replaceChildren();
     for(const rule of rules) {
       const row=node('div','','rule-row');
-      row.append(node('div',rule.name+' · '+(rule.type==='email'?'E-mail':rule.type==='secret'?'Hasła, tokeny i klucze API':rule.type==='pesel'?'PESEL':'„'+rule.contains+'”')+(rule.enabled?'':' · wyłączona'),'rule-description mb-2'),node('span',rule.severity,'badge signal '+rule.severity));
+      row.append(node('div',rule.name+' · '+(rule.type==='email'?'E-mail':rule.type==='secret'?'Detektor sekretów':rule.type==='pesel'?'PESEL':'„'+rule.contains+'”')+(rule.enabled?'':' · wyłączona'),'rule-description mb-2'),node('span',rule.severity,'badge signal '+rule.severity));
       const remove=node('button','Usuń','btn btn-sm btn-outline-secondary float-end');remove.onclick=()=>run(async()=>{await api('/api/rules/'+rule.id,{method:'DELETE'});await refresh();});
       const edit=node('button','Edytuj','btn btn-sm btn-outline-secondary ms-2');edit.onclick=()=>{fillRule(rule);$('rule-type').focus();};
       row.append(remove,edit);$('rules').append(row);
