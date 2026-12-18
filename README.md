@@ -4,7 +4,7 @@
 
 WalleeGuard łączy wtyczkę Chrome dla ChatGPT, Claude i Gemini z własnym serwerem, bazą SQLite oraz dashboardem. Pozwala rozpoznać, z którego profilu przeglądarki pochodzi prompt, wykrywać wrażliwe dane i zatrzymywać rozpoznane próby wysłania według reguł administratora.
 
-Wersja kodu i wtyczki: **0.4.0**. Dostępność gotowych paczek sprawdzisz w [Releases](https://github.com/lpioro/walleeguard/releases) i [Actions](https://github.com/lpioro/walleeguard/actions). Sam tag nie potwierdza zakończenia publikacji.
+Wersja kodu i wtyczki: **0.5.0**. Dostępność gotowych paczek sprawdzisz w [Releases](https://github.com/lpioro/walleeguard/releases) i [Actions](https://github.com/lpioro/walleeguard/actions). Sam tag nie potwierdza zakończenia publikacji.
 
 ## Co potrafi
 
@@ -12,7 +12,7 @@ Wersja kodu i wtyczki: **0.4.0**. Dostępność gotowych paczek sprawdzisz w [Re
 |---|---|
 | Wtyczka Chrome MV3 | Logowanie prób wysłania, lokalna kolejka, osobny identyfikator profilu |
 | Ochrona przed wysłaniem | Lokalne dopasowanie aktywnych reguł critical, powód blokady, zachowanie szkicu |
-| Reguły | Fragment tekstu, e-mail, PESEL z datą i sumą kontrolną; konstruktor i test dopasowania |
+| Reguły | Fragment tekstu, e-mail, PESEL z datą i sumą kontrolną, hasła i tokeny; konstruktor i test dopasowania |
 | Endpointy | Nazwa, grupa, osobny token, parowanie, ostatni kontakt, cofanie dostępu i rotacja |
 | Dashboard | Menu po lewej, wykresy aktywności i alertów, wyszukiwanie, filtry i odświeżanie co 30 s |
 | Wdrożenie | Docker Compose, trwały wolumen SQLite, opcjonalny Cloudflare Tunnel, LXC |
@@ -45,10 +45,34 @@ Otwórz port **8787** na komputerze z serwerem i zaloguj się tokenem administra
 3. Otwórz ustawienia wtyczki. Wpisz adres kolektora i **token endpointu**, nie `PROMPT_TOKEN`.
 4. Wybierz niezależnie logowanie oraz blokowanie. Zapisz ustawienia i zaakceptuj dostęp do serwera.
 5. Odśwież istniejące karty ChatGPT, Claude i Gemini.
-6. Opcjonalnie włącz **Maskuj e-mail i PESEL przed wysłaniem**. Wtyczka zastąpi wykryte wartości przez `[E-MAIL]` i `[PESEL]` w rozpoznanych próbach wysłania. Reguły i logi otrzymają tekst po maskowaniu.
+6. Opcjonalnie włącz **Maskuj e-mail i PESEL przed wysłaniem**. Wtyczka zastąpi wykryte wartości przez `[E-MAIL]` i `[PESEL]` w rozpoznanych próbach wysłania. Reguły e-mail i PESEL otrzymają tekst po maskowaniu. Detektor sekretów uwzględnia też oryginał.
 7. W dashboardzie dodaj aktywną regułę critical, np. PESEL. Dopiero taka reguła uruchomi detekcję danego rodzaju w trybie blokowania.
 
 Pusta produkcyjna baza nie zawiera gotowych reguł. Pusta, poprawnie pobrana polityka nie blokuje promptów. **Blokowanie jest domyślnie włączone we wtyczce**; brak konfiguracji lub aktualnej polityki zatrzymuje rozpoznane próby wysłania.
+
+## Hasła, tokeny i klucze API (0.5.0)
+
+Zaktualizuj kolektor i wszystkie wtyczki przed aktywacją. Starsza wtyczka
+nie rozpoznaje typu `secret` i może zatrzymać także poprawne wiadomości.
+Odśwież karty czatów. W panelu reguł wybierz **+ Sekrety**, pozostaw
+**critical**, przetestuj fikcyjny tekst i zapisz aktywną regułę.
+Włącz blokowanie w Chrome. Odświeżenie polityki może zająć minutę.
+
+- Test pozytywny: `hasło: przykład`, `toke=demo`, `Authorization: Bearer abcdefgh`.
+- Test negatywny: `Jak zmienić hasło?`, `key value pair`, `token=${API_TOKEN}`.
+- Po separatorze lub w cudzysłowie wystarcza sama wartość. Po spacji
+  szukamy sygnałów takich jak cyfry lub znaki specjalne. Wykrywamy także
+  m.in. prefiksy GitHub, OpenAI i Slack, JWT, nagłówki kluczy prywatnych
+  i długie mieszane ciągi. Identyfikator może dać fałszywy alarm,
+  a hasło bez kontekstu może pozostać niewykryte.
+
+Niezależnie od aktywacji reguły wykryty sekret powoduje zastąpienie całego
+nowego promptu znacznikiem przed zapisem w kolejce i ponowną kontrolę
+przed zapisem w SQLite. W logach pozostaje kategoria sekretu, jeżeli
+istnieje odpowiednia reguła. Innych dopasowań w ukrytym tekście serwer
+nie może odtworzyć. Dotychczasowe wpisy nie są czyszczone.
+Samo ukrywanie logów nie blokuje wysyłki do AI. Test w panelu wysyła
+przykład do kolektora, więc używaj tylko sztucznych danych.
 
 ## Gotowy obraz i ZIP
 
@@ -63,7 +87,7 @@ docker compose pull observatory
 docker compose up -d --no-build
 ```
 
-ZIP `prompt-observatory-extension-0.4.0.zip` trzeba rozpakować i załadować w Chrome. Nazwa pliku zachowuje wcześniejszą nazwę techniczną projektu. Paczka nie jest instalatorem ani publikacją w Chrome Web Store. Wydania zawierają także sumę SHA-256, bazę demo i pliki Compose. [Szczegóły paczkowania i wydań](docs/development.md).
+ZIP `prompt-observatory-extension-0.5.0.zip` trzeba rozpakować i załadować w Chrome. Nazwa pliku zachowuje wcześniejszą nazwę techniczną projektu. Paczka nie jest instalatorem ani publikacją w Chrome Web Store. Wydania zawierają także sumę SHA-256, bazę demo i pliki Compose. [Szczegóły paczkowania i wydań](docs/development.md).
 
 ## Uruchom demo
 

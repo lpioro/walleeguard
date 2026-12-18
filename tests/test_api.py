@@ -36,6 +36,18 @@ class API(unittest.TestCase):
         with urlopen(req) as response:
             return json.load(response)
 
+    def test_secret_event(self):
+        rule = dict(name='Dane dostępowe', type='secret', severity='critical')
+        self.assertTrue(self.request('/api/rules/test', dict(rule, text='pwd=demo'))['matched'])
+        saved = self.request('/api/rules', rule)
+        for i, text in enumerate(['password=demo123', app.REDACTED]):
+            event = dict(id='redacted'+str(i), provider='gemini', prompt=text)
+            matches = self.request('/api/events', event)['matches']
+            self.assertEqual(matches[0]['type'], 'secret')
+        events = self.request('/api/events?provider=gemini')
+        self.assertEqual([e['prompt'] for e in events], [app.REDACTED]*2)
+        self.request('/api/rules/' + str(saved['id']), method='DELETE')
+
     def test_workflow(self):
         with self.assertRaises(HTTPError) as error:
             self.request('/api/events', token=False)

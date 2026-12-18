@@ -1,6 +1,8 @@
 # Historia zmian
 
-## W przygotowaniu
+## W przygotowaniu — 0.5.0
+
+- Nowy detektor secret w panelu, API i rozszerzeniu. Wykryte sekrety powodują ukrycie treści nowych wpisów w kolejce i bazie. Zaktualizuj wszystkie wtyczki przed aktywacją reguły krytycznej.
 
 - Uporządkowana dokumentacja instalacji, użytkowania, API, ochrony i utrzymania.
 - Opis wydania 0.4.0 i obsługa przygotowanych notatek w przyszłych workflow wydań.

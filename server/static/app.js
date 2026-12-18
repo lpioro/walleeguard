@@ -91,7 +91,7 @@ async function refresh() {
     $('rules').replaceChildren();
     for(const rule of rules) {
       const row=node('div','','rule-row');
-      row.append(node('div',rule.name+' · '+(rule.type==='email'?'E-mail':rule.type==='pesel'?'PESEL':'„'+rule.contains+'”')+(rule.enabled?'':' · wyłączona'),'rule-description mb-2'),node('span',rule.severity,'badge signal '+rule.severity));
+      row.append(node('div',rule.name+' · '+(rule.type==='email'?'E-mail':rule.type==='secret'?'Detektor sekretów':rule.type==='pesel'?'PESEL':'„'+rule.contains+'”')+(rule.enabled?'':' · wyłączona'),'rule-description mb-2'),node('span',rule.severity,'badge signal '+rule.severity));
       const remove=node('button','Usuń','btn btn-sm btn-outline-secondary float-end');remove.onclick=()=>run(async()=>{await api('/api/rules/'+rule.id,{method:'DELETE'});await refresh();});
       const edit=node('button','Edytuj','btn btn-sm btn-outline-secondary ms-2');edit.onclick=()=>{fillRule(rule);$('rule-type').focus();};
       row.append(remove,edit);$('rules').append(row);
@@ -192,6 +192,7 @@ $('cancel-group').onclick=()=>{$('group-form').reset();$('group-id').value='';$(
 const help = {
   contains: 'Dosłowny fragment tekstu bez rozróżniania wielkości liter.',
   email: 'Typowe adresy e-mail, np. osoba@example.com. To detektor, nie pełna walidacja RFC.',
+  secret: 'Wykrywa m.in. hasło=, password:, key, token, toke, Bearer i typowe formaty kluczy. Do testu użyj fikcyjnej wartości. Reguła critical blokuje próbę wysłania.',
   pesel: '11 cyfr, poprawna data urodzenia i suma kontrolna. Nie sprawdza, czy numer został nadany.'
 };
 function updateBuilder() {
@@ -219,6 +220,7 @@ function rulePayload() {
 $('rule-type').onchange = updateBuilder;
 $('rule').oninput = () => { $('test-result').textContent = ''; };
 $('template-email').onclick = () => fillRule({name:'Adres e-mail',type:'email',severity:'warning'});
+$('template-secret').onclick = () => fillRule({name:'Hasła, tokeny i klucze API',type:'secret',severity:'critical'});
 $('template-pesel').onclick = () => fillRule({name:'Numer PESEL',type:'pesel',severity:'critical'});
 $('reset-rule').onclick = () => fillRule({});
 $('test-rule').onclick = () => {

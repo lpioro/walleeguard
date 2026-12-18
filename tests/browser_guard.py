@@ -16,7 +16,7 @@ globalThis.chrome={
    __checks++; globalThis.__checkedPrompt=message.event.prompt;
    if(__fail)throw Error('Brak polityki');
    if(__defer)await new Promise(resolve=>globalThis.__release=resolve);
-   return {ok:true,result:WalleeRules.evaluate(__policy,message.event.prompt)};
+   return {ok:true,result:WalleeRules.evaluate(__policy,message.event.prompt,message.secretBeforeMask)};
  }}
 };
 """
@@ -100,6 +100,12 @@ with sync_playwright() as p:
             expect(page.locator('#walleeguard-guard-banner')).to_contain_text('Dane zamaskowane')
             assert page.evaluate('siteSends')==5
             assert page.evaluate('__checkedPrompt')=='Kontakt [E-MAIL]'
+            page.evaluate("() => __policy.rules.push({name:'Credentials',type:'secret',severity:'critical'})")
+            for sample in ['password=demo123', 'hasło: test@example.com']:
+                target.fill(sample)
+                target.press('Enter')
+                expect(page.locator('#walleeguard-guard-banner')).to_contain_text('Credentials')
+                assert page.evaluate('siteSends') == 5
             context.close()
             print(provider+': critical Enter/click/Ctrl+Enter/submit blocked; safe replay once; offline and changed draft stopped; opt-out and masking work')
     finally:

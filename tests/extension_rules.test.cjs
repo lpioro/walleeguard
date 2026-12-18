@@ -34,3 +34,16 @@ test('masking replaces every recognized e-mail and valid PESEL and preserves sur
   assert.equal(mask(expected),expected);
   assert.equal(mask(source),expected);
 });
+
+test('secret detection and log redaction use shared fixtures',()=>{
+  const policy={version:'v2',rules:[{name:'Secrets',type:'secret',severity:'critical'}]};
+  const api=context.WalleeRules;
+  for(const [decision,examples] of Object.entries(require('./secret_cases.json'))) {
+    for(const sample of examples) {
+      assert.equal(evaluate(policy,sample).decision,decision,sample);
+      assert.equal(api.safePrompt(sample),decision==='block'?api.redacted:sample,sample);
+    }
+  }
+  assert.equal(api.evaluate(policy,'password: [E-MAIL]',true).decision,'block');
+  assert.equal(evaluate({version:'v2',rules:[]},'password=example').decision,'allow');
+});
