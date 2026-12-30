@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+from server import gateway
 from server.analytics import filtered_events, summarize
 from server.rules import matches as rule_matches, validate_rule, safe_prompt, REDACTED
 
@@ -196,9 +197,13 @@ class Handler(BaseHTTPRequestHandler):
             size = int(self.headers.get('Content-Length', '0'))
             if not 0 < size <= 650000:
                 return self.send(413, {'error': 'Request too large'})
+            if self.path in gateway.PATHS and size > 65536:
+                return self.send(*gateway.error(413, "request_too_large"))
             data = json.loads(self.rfile.read(size))
             if not isinstance(data, dict):
                 raise ValueError('Expected object')
+            if self.path in gateway.PATHS:
+                return self.send(*gateway.handle(self.path, data, identity, connect))
             if not admin and self.path not in ('/api/events', '/api/heartbeat', '/api/policy'):
                 return self.send(403, {'error': 'Endpoint token can only send events, heartbeats and fetch blocking policy'})
             if self.path in ('/api/events', '/api/heartbeat', '/api/policy') and identity:
@@ -293,7 +298,7 @@ class Handler(BaseHTTPRequestHandler):
                             return self.send(404, {'error': 'Rule not found'})
                 return self.send(201 if self.path == '/api/rules' else 200, {'id': rule_id})
             return self.send(404, {'error': 'Not found'})
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, RecursionError):
             return self.send(400, {'error': 'Invalid request'})
 
     def do_DELETE(self):
