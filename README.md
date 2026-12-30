@@ -130,3 +130,7 @@ Serwer używa standardowej biblioteki Pythona 3.10+; sprawdzany na 3.12. Dashboa
 Ochrona obejmuje rozpoznane edytory i zdarzenia wysyłania tekstu. Nie analizuje załączników, odpowiedzi, głosu ani wszystkich żądań sieciowych. Nie zastępuje kompletnego DLP ani oceny semantycznej promptu. Rzeczywiste witryny dostawców i wdrożenie LXC/Cloudflare wymagają osobnej kontroli w Twojej infrastrukturze.
 
 Projekt nie ma obecnie zadeklarowanej licencji własnego kodu. Nie należy utożsamiać licencji dołączonego Bootstrapa z licencją całego projektu.
+
+## Gateway
+
+[Konfiguracja bramy OpenAI dla aplikacji serwerowych](docs/gateway.md)

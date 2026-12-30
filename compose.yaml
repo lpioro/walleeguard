@@ -5,6 +5,9 @@ services:
     restart: unless-stopped
     environment:
       PROMPT_TOKEN: ${PROMPT_TOKEN:?Set PROMPT_TOKEN in .env (at least 32 characters)}
+      GATEWAY_ENDPOINT_ID: ${GATEWAY_ENDPOINT_ID:-}
+      GATEWAY_OPENAI_KEY: ${GATEWAY_OPENAI_KEY:-}
+      GATEWAY_MODEL: ${GATEWAY_MODEL:-gpt-4.1-mini}
     ports:
       - "127.0.0.1:${PORT:-8787}:8787"
     volumes:
